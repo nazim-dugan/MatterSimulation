@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MatterSim Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://3Dmol.org/build/3Dmol-min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f1f5f9;
+        }
+
+        .glass {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #viewer {
+            width: 100%;
+            height: 600px;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            transition: all 0.2s;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        }
+    </style>
+</head>
+
+<body class="min-h-screen p-6">
+    <div class="max-w-[95%] mx-auto grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <!-- Sidebar Controls -->
+        <aside class="lg:col-span-1 space-y-6">
+            <div class="glass p-6 rounded-2xl shadow-xl">
+                <h1
+                    class="text-2xl font-bold mb-6 bg-gradient-to-r from-blue-400 to-emerald-400 bg-clip-text text-transparent">
+                    MatterSim</h1>
+
+                <div class="space-y-4 mb-6">
+                    <button id="runBtn" class="w-full btn-primary text-white font-semibold py-3 rounded-lg">
+                        Run Simulation
+                    </button>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="saveToDbBtn"
+                            class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold py-2 rounded-lg transition">
+                            Store in DB
+                        </button>
+                        <button id="toggleDbBtn"
+                            class="bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 text-blue-400 text-xs font-semibold py-2 rounded-lg transition">
+                            Select from DB
+                        </button>
+                    </div>
+                </div>
+
+
+                <div class="space-y-4">
+                    <label class="block text-sm font-medium text-slate-400 mb-2">Structure</label>
+                    <select id="structureSelect"
+                        class="w-full bg-slate-800 border-slate-700 rounded-lg p-2.5 text-slate-200 outline-none focus:ring-2 focus:ring-blue-500">
+                        <!-- Populated via JS, but we can hardcode for immediate visibility or let JS handle it -->
+                    </select>
+                    <!-- Hidden file input for .mol files -->
+                    <input type="file" id="molFileInput" accept=".mol" class="hidden">
+                </div>
+
+                <!-- Global Lattice Dimensions -->
+                <div id="globalLatticeParams" class="space-y-4 p-4 glass rounded-lg border border-slate-700 mt-4">
+                    <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Lattice Dimensions
+                        (Å)</h4>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-medium text-slate-500 mb-1">L_x</label>
+                            <input type="number" id="latX" value="24.0" step="0.5"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-xs text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-slate-500 mb-1">L_y</label>
+                            <input type="number" id="latY" value="24.0" step="0.5"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-xs text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-slate-500 mb-1">L_z</label>
+                            <input type="number" id="latZ" value="24.0" step="0.5"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-xs text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="grapheneParams" class="hidden space-y-4 p-4 glass rounded-lg border border-slate-700">
+                    <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Dimensions</h4>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Dim 0 (X)</label>
+                            <input type="number" id="dim0" value="10" min="1" max="50"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Dim 1 (Y)</label>
+                            <input type="number" id="dim1" value="10" min="1" max="50"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Silicon Parameters -->
+                <div id="siliconParams" class="hidden space-y-4 p-4 glass rounded-lg border border-slate-700">
+                    <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Silicon Dimensions
+                    </h4>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-medium text-slate-500 mb-1">N_x</label>
+                            <input type="number" id="si_nx" value="2" min="1" max="10"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-xs text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-slate-500 mb-1">N_y</label>
+                            <input type="number" id="si_ny" value="2" min="1" max="10"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-xs text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-medium text-slate-500 mb-1">N_z</label>
+                            <input type="number" id="si_nz" value="2" min="1" max="10"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-xs text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Structure Parameters (Random Structure) -->
+                <div id="randomParams" class="hidden space-y-4 p-4 glass rounded-lg border border-slate-700">
+                    <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Random Settings</h4>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Atom Type 1</label>
+                            <input type="text" id="atomType" value="C"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Count 1</label>
+                            <input type="number" id="nAtoms" value="20" min="1"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Atom Type 2</label>
+                            <input type="text" id="atomType2" value="H"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Count 2</label>
+                            <input type="number" id="nAtoms2" value="0" min="0"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="flex-1">
+                            <label class="block text-xs font-medium text-slate-500 mb-1">Box Size (Å)</label>
+                            <input type="number" id="boxSize" value="4.0" step="0.5"
+                                class="w-full bg-slate-800 border-slate-700 rounded-lg p-2 text-sm text-slate-200 focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div class="flex items-center gap-2 mt-5">
+                            <input type="checkbox" id="planar"
+                                class="rounded bg-slate-700 border-slate-600 text-blue-600 focus:ring-blue-500">
+                            <label class="text-xs font-medium text-slate-500">Planar (Z=5.0)</label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Current State Indicator -->
+                <div id="stateIndicator" class="hidden p-3 bg-emerald-900/30 border border-emerald-500/50 rounded-lg">
+                    <div class="flex items-center justify-between">
+                        <div class="text-xs text-emerald-400">
+                            <span class="font-semibold">Using modified structure</span>
+                        </div>
+                        <button id="resetBtn"
+                            class="text-xs px-3 py-1 bg-slate-700 hover:bg-slate-600 rounded transition">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-400 mb-2">Method</label>
+                    <select id="methodSelect"
+                        class="w-full bg-slate-800 border-slate-700 rounded-lg p-2.5 text-slate-200 outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="BFGS">Geometry Optimization (BFGS)</option>
+                        <option value="LangevinMD">Molecular Dynamics (Langevin)</option>
+                        <option value="GA_GlobalOpt">Global Optimization (GA)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-400 mb-2">Model</label>
+                    <select id="modelSelect"
+                        class="w-full bg-slate-800 border-slate-700 rounded-lg p-2.5 text-slate-200 outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="default" selected>MatterSim (Default)</option>
+                        <option value="5M">MatterSim (5M)</option>
+                        <option value="pyscf">DFT (PySCF)</option>
+                    </select>
+                </div>
+
+                <div id="bfgsParams" class="space-y-4">
+                    <label class="block text-sm font-medium text-slate-400 mb-1">F-Max threshold</label>
+                    <input type="number" id="fmax" value="0.5" step="0.05"
+                        class="w-full bg-slate-800 border-slate-700 rounded-lg p-2.5 text-slate-200">
+                </div>
+
+                <div id="mdParams" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-400 mb-1">Temperature (K)</label>
+                        <input type="number" id="temp" value="300"
+                            class="w-full bg-slate-800 border-slate-700 rounded-lg p-2.5 text-slate-200">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-400 mb-1">Steps</label>
+                        <input type="number" id="steps" value="300"
+                            class="w-full bg-slate-800 border-slate-700 rounded-lg p-2.5 text-slate-200">
+                    </div>
+                    <!-- Collision Mode -->
+                    <div class="pt-2 border-t border-slate-700/50">
+                        <div class="flex items-center gap-2 mb-3">
+                            <input type="checkbox" id="collisionMode"
+                                class="rounded bg-slate-700 border-slate-600 text-blue-600 focus:ring-blue-500">
+                            <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Collision
+                                Mode</label>
+                        </div>
+                        <div id="collisionParams" class="hidden space-y-3 pl-2 border-l-2 border-blue-500/30">
+                            <div>
+                                <label class="block text-[10px] font-medium text-slate-500 mb-1 uppercase">Distance
+                                    (Å)</label>
+                                <input type="number" id="collisionDistance" value="10.0" step="0.5"
+                                    class="w-full bg-slate-800/50 border-slate-700 rounded-md p-1.5 text-xs text-slate-200">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-medium text-slate-500 mb-1 uppercase">Velocity
+                                    (Å/fs)</label>
+                                <input type="number" id="collisionVelocity" value="0.1" step="0.01"
+                                    class="w-full bg-slate-800/50 border-slate-700 rounded-md p-1.5 text-xs text-slate-200">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="gaParams" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-400 mb-1">Generations</label>
+                        <input type="number" id="generations" value="10"
+                            class="w-full bg-slate-800 border-slate-700 rounded-lg p-2.5 text-slate-200">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-400 mb-1">Population Size</label>
+                        <input type="number" id="popSize" value="20"
+                            class="w-full bg-slate-800 border-slate-700 rounded-lg p-2.5 text-slate-200">
+                    </div>
+                </div>
+
+
+            </div>
+
+
+        </aside>
+
+        <!-- Main Content -->
+        <main class="lg:col-span-4 space-y-6">
+            <div class="flex flex-col lg:flex-row gap-6">
+                <!-- Visualization -->
+                <div class="glass p-4 rounded-2xl shadow-xl overflow-hidden relative flex-1 min-w-0">
+                    <div id="viewer"></div>
+                    <!-- Float Controls -->
+                    <div class="absolute bottom-10 left-10 flex gap-2">
+                        <button id="toggleDeform"
+                            class="glass px-4 py-2 rounded-full text-xs hover:bg-slate-700 transition">Deform
+                            Off</button>
+                        <button id="addAtomBtn"
+                            class="glass px-4 py-2 rounded-full text-xs hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition hidden">Add
+                            Atom</button>
+                    </div>
+
+                    <!-- Add Atom Panel -->
+                    <div id="addAtomPanel"
+                        class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 hidden w-48 glass p-4 rounded-xl shadow-2xl z-50">
+                        <div class="flex items-center justify-between mb-3 border-b border-white/10 pb-2">
+                            <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Add New
+                                Atom</span>
+                            <button id="closeAddAtomPanel" class="text-slate-500 hover:text-white">&times;</button>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <label
+                                    class="block text-[10px] font-medium text-slate-500 mb-1 uppercase text-left">Element</label>
+                                <input type="text" id="addAtomElemInput"
+                                    class="w-full bg-slate-900/50 border border-slate-700 rounded p-1.5 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none uppercase font-mono"
+                                    maxlength="2" placeholder="e.g. C">
+                            </div>
+                            <button id="confirmAddAtomBtn"
+                                class="w-full py-1.5 bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-400 text-[10px] font-bold rounded transition uppercase">
+                                Add at Center
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Atom Property Editor -->
+                    <div id="atomPanel"
+                        class="absolute top-10 right-10 hidden w-48 glass p-4 rounded-xl shadow-2xl z-20">
+                        <div class="flex items-center justify-between mb-3 border-b border-white/10 pb-2">
+                            <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Atom
+                                Editor</span>
+                            <button id="closeAtomPanel" class="text-slate-500 hover:text-white">&times;</button>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <label
+                                    class="block text-[10px] font-medium text-slate-500 mb-1 uppercase text-left">Element</label>
+                                <input type="text" id="atomElemInput"
+                                    class="w-full bg-slate-900/50 border border-slate-700 rounded p-1.5 text-xs text-white focus:ring-1 focus:ring-rose-500 outline-none uppercase font-mono"
+                                    maxlength="2">
+                            </div>
+                            <div class="text-[10px] text-slate-500 space-y-1">
+                                <p id="atomInfoTxt">Serial: -</p>
+                                <p id="posInfoTxt">X: 0.00 Y: 0.00 Z: 0.00</p>
+                            </div>
+                            <button id="updateAtomTypeBtn"
+                                class="w-full py-1.5 bg-rose-500/20 hover:bg-rose-500/40 text-rose-400 text-[10px] font-bold rounded transition uppercase">
+                                Applying changes...
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Database Viewer -->
+                    <div id="dbViewer" class="absolute inset-0 bg-slate-900/95 hidden z-50 p-8 flex flex-col">
+                        <div class="flex items-center justify-between mb-6">
+                            <div class="flex items-center gap-6 flex-1">
+                                <h2 class="text-xl font-bold text-white">Saved Structures</h2>
+                                <div class="relative flex-1 max-w-md">
+                                    <input type="text" id="dbSearchInput"
+                                        placeholder="Search by formula (e.g. C20-B10)..."
+                                        class="w-full bg-slate-800 border border-slate-700 rounded-full py-2 px-10 text-sm text-slate-200 focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <svg class="w-4 h-4 text-slate-500 absolute left-4 top-2.5" fill="none"
+                                        stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                    </svg>
+                                </div>
+                            </div>
+                            <button id="closeDbBtn" class="text-slate-400 hover:text-white transition p-2">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div id="dbList"
+                            class="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Playback Controls -->
+                    <div id="playbackControls" class="absolute bottom-10 right-10 flex gap-2 hidden items-center">
+                        <button id="prevFrame"
+                            class="glass px-3 py-2 rounded-full text-xs hover:bg-slate-700 transition">
+                            Prev
+                        </button>
+                        <button id="playPause"
+                            class="glass px-4 py-2 rounded-full text-xs hover:bg-slate-700 transition w-16">
+                            Pause
+                        </button>
+                        <button id="nextFrame"
+                            class="glass px-3 py-2 rounded-full text-xs hover:bg-slate-700 transition">
+                            Next
+                        </button>
+                        <div id="frameCounter" class="glass px-3 py-2 rounded-full text-xs text-slate-300 font-mono">
+                            0/0
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status Log -->
+                <div class="glass p-6 rounded-2xl shadow-xl lg:w-96 h-[632px] flex flex-col shrink-0">
+                    <div class="flex-1 overflow-hidden flex flex-col">
+                        <h3 class="text-sm font-semibold text-slate-400 mb-3 uppercase tracking-wider">Status Log</h3>
+                        <div id="statusLog"
+                            class="flex-1 overflow-y-auto text-xs font-mono text-slate-300 space-y-1 mb-4">
+                            <div>Ready.</div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-700/50">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Structure
+                                Info</span>
+                            <div id="atomCount"
+                                class="px-2 py-1 bg-blue-500/10 text-blue-400 text-[10px] font-bold rounded uppercase">0
+                                Atoms</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Energy Graph -->
+            <div class="glass p-6 rounded-2xl shadow-xl">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Energy & Diversity (GA)
+                    </h3>
+                    <div class="flex gap-4">
+                        <div id="energyValue" class="text-xs font-mono text-blue-400">--- eV</div>
+                        <div id="diversityValue" class="text-xs font-mono text-emerald-400 hidden">Div: ---</div>
+                    </div>
+                </div>
+                <div class="h-48 w-full">
+                    <canvas id="energyChart"></canvas>
+                </div>
+            </div>
+
+
+
+        </main>
+    </div>
+
+    <script>
+        let API_BASE = ""; // Relative to serve-root if served by FastAPI
+
+        // If opened as a file or port 8000 is not the origin (e.g. running on different port/proxy without proxy awareness)
+        // But mainly for file:// protocol support for local testing
+        if (window.location.protocol === 'file:') {
+            API_BASE = "http://localhost:8000";
+            console.log("Running from file, using localhost:8000 as API base");
+        }
+        let viewer;
+        let energyChart;
+        let spinning = false;
+        let deforming = false;
+        let selectedAtom = null;
+        let hoveredAtom = null; // Track atom under cursor for selection/drag
+        let isDragging = false;
+        let lastMousePos = { x: 0, y: 0 };
+        let hasModifiedStructure = false; // Track if structure has been modified
+        let currentCommentLine = ""; // Store lattice and metadata from loaded XYZ
+
+        function log(msg) {
+            console.log(msg); // Also log to console for debugging
+            const div = document.createElement('div');
+            div.textContent = `> ${msg}`;
+            const container = document.getElementById('statusLog');
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function refreshViewerStyles() {
+            if (!viewer) return;
+            // Base style: default element color
+            viewer.setStyle({}, { sphere: { scale: 0.3 }, stick: { radius: 0.1 }, clickable: deforming });
+
+            if (selectedAtom !== null) {
+                // Highlight style: larger sphere. 
+                // ONLY use hardcoded color if dragging, otherwise let elemental color show!
+                const highlight = { sphere: { scale: 0.45 }, stick: { radius: 0.1 }, clickable: true };
+                if (isDragging) {
+                    highlight.sphere.color = '#f43f5e';
+                }
+                viewer.setStyle({ serial: selectedAtom }, highlight, true);
+            }
+            viewer.render();
+        }
+
+        async function syncPositionsToBackend() {
+            if (!viewer) return "";
+            const model = viewer.getModel(currentFrameIdx || 0);
+            if (!model) return "";
+
+            const atoms = model.selectedAtoms({});
+            let xyz = `${atoms.length}\n${currentCommentLine}\n`;
+            atoms.forEach(atom => {
+                const elem = atom.elem || "X";
+                const x = (!isNaN(parseFloat(atom.x))) ? parseFloat(atom.x).toFixed(8) : "0.00000000";
+                const y = (!isNaN(parseFloat(atom.y))) ? parseFloat(atom.y).toFixed(8) : "0.00000000";
+                const z = (!isNaN(parseFloat(atom.z))) ? parseFloat(atom.z).toFixed(8) : "0.00000000";
+                xyz += `${elem} ${x} ${y} ${z}\n`;
+            });
+
+            try {
+                console.log(`DEBUG: Syncing XYZ. Length: ${atoms.length} atoms. Comment: ${currentCommentLine}`);
+                const resp = await fetch(`${API_BASE}/update_positions`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ xyz: xyz })
+                });
+                if (!resp.ok) throw new Error("Sync failed");
+                updateStateIndicator(true);
+                return xyz;
+            } catch (e) {
+                log("Failed to sync positions: " + e.message);
+                return "";
+            }
+        }
+
+        async function handleTypeChange() {
+            if (selectedAtom === null) return;
+            let val = document.getElementById('atomElemInput').value.trim();
+            if (!val) return;
+
+            const newElem = val.charAt(0).toUpperCase() + val.slice(1).toLowerCase();
+
+            const model = viewer.getModel(currentFrameIdx || 0);
+            if (!model) return;
+
+            const atoms = model.selectedAtoms({ serial: selectedAtom });
+            if (atoms.length > 0) {
+                const atom = atoms[0];
+                const oldElem = atom.elem;
+                atom.elem = newElem;
+                atom.element = newElem;
+                log(`Updated atom ${selectedAtom} type: ${oldElem} -> ${newElem}`);
+
+                document.getElementById('atomInfoTxt').textContent = `Serial: ${selectedAtom} (${newElem})`;
+
+                refreshViewerStyles();
+                const newXyz = await syncPositionsToBackend();
+                if (newXyz) {
+                    // Force immediate re-render of all atoms to pick up element color changes
+                    renderXYZ(newXyz, undefined, undefined, true);
+                }
+            }
+        }
+
+        function handleAtomClick(atom) {
+            if (!deforming || !atom) return;
+            selectedAtom = atom.serial;
+
+            // Show/Update Atom Panel
+            const panel = document.getElementById('atomPanel');
+            panel.classList.remove('hidden');
+            document.getElementById('atomElemInput').value = atom.elem;
+            document.getElementById('atomInfoTxt').textContent = `Serial: ${atom.serial} (${atom.elem})`;
+            document.getElementById('posInfoTxt').textContent = `X: ${atom.x.toFixed(2)} Y: ${atom.y.toFixed(2)} Z: ${atom.z.toFixed(2)}`;
+
+            refreshViewerStyles();
+            log(`Selected atom index ${selectedAtom} (${atom.elem})`);
+        }
+
+        function setupDeformInteraction() {
+            if (!viewer) return;
+            if (deforming) {
+                viewer.setHoverable({}, true, (atom) => {
+                    hoveredAtom = atom;
+                    document.getElementById('viewer').style.cursor = 'pointer';
+                }, () => {
+                    hoveredAtom = null;
+                    document.getElementById('viewer').style.cursor = 'default';
+                });
+
+                viewer.setClickable({}, true, (atom) => {
+                    handleAtomClick(atom);
+                });
+            } else {
+                viewer.setHoverable({}, false);
+                viewer.setClickable({}, false);
+                hoveredAtom = null;
+            }
+        }
+
+        function getMovementVectors() {
+            const view = viewer.getView();
+            // 3Dmol getView returns [pos.x, pos.y, pos.z, zoom, q.x, q.y, q.z, q.w]
+            if (!view || view.length < 8) {
+                console.warn("DEBUG: Invalid view format, falling back to identity", view);
+                return { right: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 1, z: 0 } };
+            }
+
+            const qx = view[4], qy = view[5], qz = view[6], qw = view[7];
+
+            // Convert quaternion to rotation matrix (only need rows for basis vectors)
+            // The matrix represents the rotation applied to the model.
+            // Screen Right (1,0,0) in world space is the first row of the transpose (or first column/row depending on conventions)
+            // For 3Dmol, the quaternion q represents model-to-view rotation.
+            // Basis vectors in model space are the rows of the rotation matrix.
+
+            const r11 = 1 - 2 * (qy * qy + qz * qz);
+            const r12 = 2 * (qx * qy - qz * qw);
+            const r13 = 2 * (qx * qz + qy * qw);
+
+            const r21 = 2 * (qx * qy + qz * qw);
+            const r22 = 1 - 2 * (qx * qx + qz * qz);
+            const r23 = 2 * (qy * qz - qx * qw);
+
+            // Correcting for 3Dmol's specific coordinate system if needed, 
+            // but standard rows should work for "Screen Right" and "Screen Up"
+            return {
+                right: { x: r11, y: r12, z: r13 },
+                up: { x: r21, y: r22, z: r23 }
+            };
+        }
+
+        function handleMouseDown(e) {
+            if (!deforming || !viewer) return;
+
+            // Only care about clicks inside the viewer area
+            const rect = document.getElementById('viewer').getBoundingClientRect();
+            if (e.clientX < rect.left || e.clientX > rect.right ||
+                e.clientY < rect.top || e.clientY > rect.bottom) return;
+
+            console.log("DEBUG: MouseDown intercepted.");
+
+            if (hoveredAtom) {
+                console.log("DEBUG: Starting drag with hoveredAtom:", hoveredAtom);
+
+                // Block 3Dmol rotation
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+
+                handleAtomClick(hoveredAtom);
+
+                isDragging = true;
+                lastMousePos = { x: e.clientX, y: e.clientY };
+                log(`Atom ${hoveredAtom.serial} picked. Dragging enabled.`);
+            } else {
+                console.log("DEBUG: No atom hovered at mousedown time.");
+            }
+        }
+
+        function handleMouseMove(e) {
+            if (!deforming || !isDragging || selectedAtom === null) return;
+            if (typeof e.clientX !== 'number' || typeof e.clientY !== 'number') return;
+
+            const dx = e.clientX - lastMousePos.x;
+            const dy = e.clientY - lastMousePos.y;
+
+            // Update lastMousePos immediately
+            lastMousePos = { x: e.clientX, y: e.clientY };
+
+            if (isNaN(dx) || isNaN(dy)) return;
+
+            const vecs = getMovementVectors();
+            const scale = 0.05;
+
+            const moveX = dx * scale;
+            const moveY = -dy * scale;
+
+            const model = viewer.getModel(currentFrameIdx || 0);
+            if (!model) return;
+
+            const atoms = model.selectedAtoms({ serial: selectedAtom });
+            if (atoms.length > 0) {
+                const atom = atoms[0];
+
+                // Ensure atom positions are numbers before arithmetic
+                const startX = parseFloat(atom.x);
+                const startY = parseFloat(atom.y);
+                const startZ = parseFloat(atom.z);
+
+                if (isNaN(startX) || isNaN(startY) || isNaN(startZ)) {
+                    console.error("DEBUG: Atom or Vector contains NaN/Invalid data", atom, vecs);
+                    return;
+                }
+
+                const newX = startX + (moveX * vecs.right.x + moveY * vecs.up.x);
+                const newY = startY + (moveX * vecs.right.y + moveY * vecs.up.y);
+                const newZ = startZ + (moveX * vecs.right.z + moveY * vecs.up.z);
+
+                if (!isNaN(newX) && !isNaN(newY) && !isNaN(newZ)) {
+                    atom.x = newX;
+                    atom.y = newY;
+                    atom.z = newZ;
+                } else {
+                    console.warn("DEBUG: Invalid coordinates calculated:", newX, newY, newZ, "moveX/Y:", moveX, moveY);
+                }
+
+                if (Math.random() < 0.1) {
+                    console.log(`DEBUG: Atom ${selectedAtom} moved to: (${atom.x.toFixed(4)}, ${atom.y.toFixed(4)}, ${atom.z.toFixed(4)})`);
+                }
+
+                refreshViewerStyles();
+            }
+        }
+
+        function handleMouseUp() {
+            if (isDragging) {
+                isDragging = false;
+                syncPositionsToBackend();
+                log("Atom moved and synced.");
+            }
+        }
+
+        function updateStateIndicator(show) {
+            const indicator = document.getElementById('stateIndicator');
+            if (show) {
+                indicator.classList.remove('hidden');
+            } else {
+                indicator.classList.add('hidden');
+            }
+            hasModifiedStructure = show;
+        }
+
+        async function resetStructure() {
+            log("Resetting to original structure...");
+            try {
+                const resp = await fetch(`${API_BASE}/reset`, { method: 'POST' });
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+                }
+                const data = await resp.json();
+                renderXYZ(data.xyz);
+                updateStateIndicator(false);
+                log("Reset to original structure.");
+            } catch (e) {
+                log("Failed to reset: " + e.message);
+                console.error("Reset error:", e);
+            }
+        }
+
+        function handleAddAtom() {
+            document.getElementById('addAtomPanel').classList.remove('hidden');
+            document.getElementById('addAtomElemInput').focus();
+        }
+
+        async function confirmAddAtom() {
+            let val = document.getElementById('addAtomElemInput').value.trim();
+            if (!val) return;
+            const newElem = val.charAt(0).toUpperCase() + val.slice(1).toLowerCase();
+
+            const model = viewer.getModel(currentFrameIdx || 0);
+            if (!model) return;
+
+            const atoms = model.selectedAtoms({});
+            let cx = 0, cy = 0, cz = 0;
+            if (atoms.length > 0) {
+                atoms.forEach(a => { cx += a.x; cy += a.y; cz += a.z; });
+                cx /= atoms.length; cy /= atoms.length; cz /= atoms.length;
+            }
+
+            // Construct new XYZ including the new atom
+            let newXyz = `${atoms.length + 1}\n${currentCommentLine}\n`;
+            atoms.forEach(atom => {
+                newXyz += `${atom.elem} ${atom.x.toFixed(8)} ${atom.y.toFixed(8)} ${atom.z.toFixed(8)}\n`;
+            });
+            // The new atom (placed at center)
+            newXyz += `${newElem} ${cx.toFixed(8)} ${cy.toFixed(8)} ${cz.toFixed(8)}\n`;
+
+            try {
+                // Sync to backend first to ensure count is updated
+                const returnedXyz = await syncPositionsToBackendManual(newXyz);
+                if (returnedXyz) {
+                    // Render and select the new atom (it will be the last one)
+                    renderXYZ(newXyz, undefined, undefined, true);
+                    const updatedModel = viewer.getModel(0);
+                    const updatedAtoms = updatedModel.selectedAtoms({});
+                    const newIdx = updatedAtoms[updatedAtoms.length - 1].serial;
+
+                    selectedAtom = newIdx;
+                    const panel = document.getElementById('atomPanel');
+                    panel.classList.remove('hidden');
+                    document.getElementById('atomElemInput').value = newElem;
+                    document.getElementById('atomInfoTxt').textContent = `Serial: ${newIdx} (${newElem})`;
+                    document.getElementById('posInfoTxt').textContent = `X: ${cx.toFixed(2)} Y: ${cy.toFixed(2)} Z: ${cz.toFixed(2)}`;
+
+                    refreshViewerStyles();
+                    document.getElementById('addAtomPanel').classList.add('hidden');
+                    document.getElementById('addAtomElemInput').value = '';
+                    log(`Added new atom ${newElem} at index ${newIdx}.`);
+                }
+            } catch (e) {
+                log("Failed to add atom: " + e.message);
+            }
+        }
+
+        async function syncPositionsToBackendManual(xyz) {
+            try {
+                const resp = await fetch(`${API_BASE}/update_positions`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ xyz: xyz })
+                });
+                if (!resp.ok) throw new Error("Sync failed");
+                updateStateIndicator(true);
+                return xyz;
+            } catch (e) {
+                log("Failed to sync positions: " + e.message);
+                return "";
+            }
+        }
+
+        async function init() {
+            log("Initializing dashboard...");
+
+            // Initialize 3Dmol viewer
+            try {
+                viewer = $3Dmol.createViewer("viewer", {
+                    backgroundColor: "rgba(0,0,0,0)",
+                    preserveDrawingBuffer: true
+                });
+                log("3Dmol viewer initialized.");
+            } catch (e) {
+                log("Error initializing 3Dmol: " + e.message);
+                console.error(e);
+            }
+
+            // Fetch structures
+            try {
+                log("Fetching structures from API...");
+                const resp = await fetch(`${API_BASE}/structures`);
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+                }
+                const structures = await resp.json();
+                log(`Received ${structures.length} structures.`);
+
+                const select = document.getElementById('structureSelect');
+
+                // Add placeholder
+                const placeholder = document.createElement('option');
+                placeholder.value = '';
+                placeholder.textContent = 'Select Structure';
+                placeholder.disabled = true;
+                select.appendChild(placeholder);
+
+                // Add "Load from file..." option first
+                const fileOpt = document.createElement('option');
+                fileOpt.value = '__load_from_file__';
+                fileOpt.textContent = 'Load from file...';
+                select.appendChild(fileOpt);
+
+                structures.forEach(name => {
+                    const opt = document.createElement('option');
+                    opt.value = name;
+                    opt.textContent = name;
+                    select.appendChild(opt);
+                });
+
+                // Load default (first real structure, not the file option)
+                if (structures.length > 0) {
+                    select.value = structures[0];
+                    log(`Loading default structure: ${structures[0]}`);
+                    loadStructure(structures[0]);
+                }
+            } catch (e) {
+                log("Error fetching structures: " + e.message);
+                console.error("Fetch error:", e);
+            }
+
+            document.getElementById('structureSelect').onchange = reloadStructure;
+            document.getElementById('dim0').onchange = reloadStructure;
+            document.getElementById('dim1').onchange = reloadStructure;
+            document.getElementById('si_nx').onchange = reloadStructure;
+            document.getElementById('si_ny').onchange = reloadStructure;
+            document.getElementById('si_nz').onchange = reloadStructure;
+            document.getElementById('atomType').onchange = reloadStructure;
+            document.getElementById('nAtoms').onchange = reloadStructure;
+            document.getElementById('atomType2').onchange = reloadStructure;
+            document.getElementById('nAtoms2').onchange = reloadStructure;
+            document.getElementById('boxSize').onchange = reloadStructure;
+            document.getElementById('planar').onchange = reloadStructure;
+
+            // Global Lattice Handlers
+            const handleLatticeChange = () => updateLattice();
+            document.getElementById('latX').onchange = handleLatticeChange;
+            document.getElementById('latY').onchange = handleLatticeChange;
+            document.getElementById('latZ').onchange = handleLatticeChange;
+
+            document.getElementById('methodSelect').onchange = (e) => {
+                const method = e.target.value;
+                document.getElementById('mdParams').classList.toggle('hidden', method !== 'LangevinMD');
+                document.getElementById('gaParams').classList.toggle('hidden', method !== 'GA_GlobalOpt');
+                document.getElementById('bfgsParams').classList.toggle('hidden', method === 'LangevinMD' || method === 'GA_GlobalOpt');
+            };
+
+            document.getElementById('collisionMode').onchange = (e) => {
+                document.getElementById('collisionParams').classList.toggle('hidden', !e.target.checked);
+            };
+
+            document.getElementById('runBtn').onclick = runSimulation;
+            document.getElementById('resetBtn').onclick = resetStructure;
+
+            // Database Handlers
+            document.getElementById('saveToDbBtn').onclick = saveToDb;
+            document.getElementById('toggleDbBtn').onclick = toggleDbViewer;
+            document.getElementById('closeDbBtn').onclick = () => document.getElementById('dbViewer').classList.add('hidden');
+
+            document.getElementById('toggleDeform').onclick = () => {
+                deforming = !deforming;
+                document.getElementById('toggleDeform').textContent = deforming ? "Deform On" : "Deform Off";
+                document.getElementById('toggleDeform').classList.toggle('bg-rose-500/20', deforming);
+                document.getElementById('toggleDeform').classList.toggle('text-rose-400', deforming);
+
+                if (!deforming) {
+                    document.getElementById('atomPanel').classList.add('hidden');
+                }
+
+                if (deforming) {
+                    setupDeformInteraction();
+                    refreshViewerStyles();
+                    document.getElementById('addAtomBtn').classList.remove('hidden');
+                    log("Deformation mode ON. Hover atoms to see pointer, then drag.");
+                } else {
+                    setupDeformInteraction();
+                    selectedAtom = null;
+                    refreshViewerStyles();
+                    document.getElementById('viewer').style.cursor = 'default';
+                    document.getElementById('addAtomBtn').classList.add('hidden');
+                    log("Deformation mode OFF.");
+                }
+            };
+
+            // Setup mouse listeners on viewer container for dragging
+            const viewerEl = document.getElementById('viewer');
+            // AGGRESSIVE CAPTURING: Intercept before 3Dmol's listeners
+            window.addEventListener('mousedown', handleMouseDown, true);
+            window.addEventListener('pointerdown', handleMouseDown, true);
+
+            window.addEventListener('mousemove', handleMouseMove);
+            window.addEventListener('mouseup', handleMouseUp);
+
+            // Atom Panel Handlers
+            document.getElementById('closeAtomPanel').onclick = () => {
+                document.getElementById('atomPanel').classList.add('hidden');
+                selectedAtom = null;
+                refreshViewerStyles();
+            };
+            document.getElementById('updateAtomTypeBtn').onclick = handleTypeChange;
+            document.getElementById('atomElemInput').onkeypress = (e) => {
+                if (e.key === 'Enter') handleTypeChange();
+            };
+
+            // Add Atom Handlers
+            document.getElementById('addAtomBtn').onclick = handleAddAtom;
+            document.getElementById('closeAddAtomPanel').onclick = () => document.getElementById('addAtomPanel').classList.add('hidden');
+            document.getElementById('confirmAddAtomBtn').onclick = confirmAddAtom;
+            document.getElementById('addAtomElemInput').onkeypress = (e) => {
+                if (e.key === 'Enter') confirmAddAtom();
+            };
+
+            // File input handler
+            document.getElementById('molFileInput').onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    loadMolFile(file);
+                    // Reset the dropdown to prevent confusion
+                    const select = document.getElementById('structureSelect');
+                    select.selectedIndex = 0; // Keep it on "Load from file..."
+                }
+                // Reset file input so the same file can be selected again
+                e.target.value = '';
+            };
+
+            // Search handler
+            let searchTimeout;
+            document.getElementById('dbSearchInput').oninput = (e) => {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => loadDbList(e.target.value), 300);
+            };
+
+            initEnergyChart();
+        }
+
+        function initEnergyChart() {
+            const ctx = document.getElementById('energyChart').getContext('2d');
+            energyChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Energy (eV)',
+                        data: [],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        tension: 0.1,
+                        fill: true
+                    },
+                    {
+                        label: 'Diversity (eV)',
+                        data: [],
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        borderWidth: 1,
+                        pointRadius: 0,
+                        tension: 0.1,
+                        fill: false,
+                        yAxisID: 'yDiversity',
+                        hidden: true
+                    },
+                    {
+                        label: 'Current Frame',
+                        data: [],
+                        borderColor: '#f43f5e',
+                        borderWidth: 1,
+                        pointRadius: 5,
+                        pointBackgroundColor: '#f43f5e',
+                        showLine: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: {
+                                color: '#64748b',
+                                font: { size: 10 },
+                                boxWidth: 12
+                            }
+                        },
+                        tooltip: { enabled: true }
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: { color: '#64748b', font: { size: 10 } }
+                        },
+                        y: {
+                            display: true,
+                            position: 'left',
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: { color: '#64748b', font: { size: 10 } }
+                        },
+                        yDiversity: {
+                            display: false,
+                            position: 'right',
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: '#10b981', font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateEnergyChart(energies, currentIdx, diversities) {
+            if (!energies || energies.length === 0) return;
+
+            energyChart.data.labels = energies.map((_, i) => i);
+            energyChart.data.datasets[0].data = energies;
+
+            // Handle diversities for GA
+            if (diversities && diversities.length > 0) {
+                energyChart.data.datasets[1].data = diversities;
+                energyChart.data.datasets[1].hidden = false;
+                energyChart.options.scales.yDiversity.display = true;
+                document.getElementById('diversityValue').classList.remove('hidden');
+                if (currentIdx !== undefined && currentIdx < diversities.length) {
+                    document.getElementById('diversityValue').textContent = `Div: ${diversities[currentIdx].toFixed(4)}`;
+                }
+            } else {
+                energyChart.data.datasets[1].data = [];
+                energyChart.data.datasets[1].hidden = true;
+                energyChart.options.scales.yDiversity.display = false;
+                document.getElementById('diversityValue').classList.add('hidden');
+            }
+
+            // Cursor for current frame
+            if (currentIdx !== undefined && currentIdx < energies.length) {
+                energyChart.data.datasets[2].data = [{ x: currentIdx, y: energies[currentIdx] }];
+                document.getElementById('energyValue').textContent = energies[currentIdx].toFixed(4) + ' eV';
+            } else {
+                energyChart.data.datasets[2].data = [];
+            }
+
+            energyChart.update('none');
+        }
+
+        function getLatticeSettings() {
+            return {
+                lx: parseFloat(document.getElementById('latX').value) || null,
+                ly: parseFloat(document.getElementById('latY').value) || null,
+                lz: parseFloat(document.getElementById('latZ').value) || null
+            };
+        }
+
+        function reloadStructure() {
+            const name = document.getElementById('structureSelect').value;
+            if (name === '__load_from_file__') {
+                // Trigger file input dialog
+                document.getElementById('molFileInput').click();
+            } else {
+                loadStructure(name);
+            }
+        }
+
+        async function loadMolFile(file) {
+            log(`Loading .mol file: ${file.name}`);
+
+            try {
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    const molContent = e.target.result;
+
+                    try {
+                        const resp = await fetch(`${API_BASE}/upload_mol`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ mol_content: molContent })
+                        });
+
+                        if (!resp.ok) {
+                            const error = await resp.json();
+                            throw new Error(error.detail || `HTTP ${resp.status}`);
+                        }
+
+                        const data = await resp.json();
+                        renderXYZ(data.xyz);
+                        updateStateIndicator(false);
+                        log(`File loaded successfully: ${file.name}`);
+                    } catch (e) {
+                        log(`Failed to load file: ${e.message}`);
+                        console.error("File load error:", e);
+                    }
+                };
+
+                reader.onerror = () => {
+                    log(`Failed to read file: ${file.name}`);
+                };
+
+                reader.readAsText(file);
+            } catch (e) {
+                log(`Error processing file: ${e.message}`);
+                console.error("File processing error:", e);
+            }
+        }
+
+        async function updateLattice() {
+            // If we don't have a structure loaded yet, do nothing
+            if (!viewer || viewer.getModel(0) === null) return;
+
+            log("Updating lattice dimensions...");
+            const settings = getLatticeSettings();
+
+            try {
+                const resp = await fetch(`${API_BASE}/update_lattice`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings)
+                });
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+                }
+                const data = await resp.json();
+                renderXYZ(data.xyz);
+                log("Lattice updated.");
+            } catch (e) {
+                log("Failed to update lattice: " + e.message);
+                console.error("Lattice update error:", e);
+            }
+        }
+
+        function hideAllParameterPanels() {
+            document.getElementById('grapheneParams').classList.add('hidden');
+            document.getElementById('siliconParams').classList.add('hidden');
+            document.getElementById('randomParams').classList.add('hidden');
+            document.getElementById('globalLatticeParams').classList.remove('hidden');
+        }
+
+        async function loadStructure(name) {
+            if (!name) {
+                hideAllParameterPanels();
+                return;
+            }
+            log(`Loading structure: ${name}`);
+
+            // Show/Hide params
+            const showGrapheneParams = name === "Graphene Sheets";
+            document.getElementById('grapheneParams').classList.toggle('hidden', !showGrapheneParams);
+
+            const showSiliconParams = name === "Silicon Crystal" || name === "Silicon Crystal (Doped)";
+            document.getElementById('siliconParams').classList.toggle('hidden', !showSiliconParams);
+            document.getElementById('globalLatticeParams').classList.toggle('hidden', showSiliconParams);
+
+            const showRandomParams = name === "Random Structure";
+            document.getElementById('randomParams').classList.toggle('hidden', !showRandomParams);
+
+            try {
+                const lat = getLatticeSettings();
+                let url = `${API_BASE}/structure/${encodeURIComponent(name)}?`;
+
+                // Add lattice params to all structures
+                if (lat.lx !== null) url += `lx=${lat.lx}&`;
+                if (lat.ly !== null) url += `ly=${lat.ly}&`;
+                if (lat.lz !== null) url += `lz=${lat.lz}&`;
+
+                if (showGrapheneParams) {
+                    const nx = document.getElementById('dim0').value;
+                    const ny = document.getElementById('dim1').value;
+                    url += `nx=${nx}&ny=${ny}&`;
+                } else if (showSiliconParams) {
+                    const nx = document.getElementById('si_nx').value;
+                    const ny = document.getElementById('si_ny').value;
+                    const nz = document.getElementById('si_nz').value;
+                    url += `nx=${nx}&ny=${ny}&nz=${nz}&`;
+                } else if (showRandomParams) {
+                    const nAtoms = document.getElementById('nAtoms').value;
+                    const atomType = document.getElementById('atomType').value;
+                    const nAtoms2 = document.getElementById('nAtoms2').value;
+                    const atomType2 = document.getElementById('atomType2').value;
+                    const boxSize = document.getElementById('boxSize').value;
+                    const planar = document.getElementById('planar').checked;
+                    url += `n_atoms=${nAtoms}&atom_type=${atomType}&n_atoms2=${nAtoms2}&atom_type2=${atomType2}&box_size=${boxSize}&planar=${planar}&`;
+                }
+
+                const resp = await fetch(url);
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+                }
+                const data = await resp.json();
+                renderXYZ(data.xyz);
+                updateStateIndicator(false); // Reset state when loading new structure
+                log("Structure loaded.");
+            } catch (e) {
+                log("Failed to load structure: " + e.message);
+                console.error("Load error:", e);
+            }
+        }
+
+        let currentAnimation = null;
+        let isPlaying = false;
+        let totalFrames = 0;
+        let currentFrameIdx = 0;
+
+        let energyData = [];
+        let diversityData = [];
+
+        function renderXYZ(xyz, energies, diversities, skipZoom = false) {
+            // Save comment line for manual XYZ reconstruction
+            const lines = xyz.split('\n');
+            if (lines.length > 2) {
+                currentCommentLine = lines[1];
+            } else {
+                currentCommentLine = "";
+            }
+
+            viewer.clear();
+            viewer.addModelsAsFrames(xyz, "xyz");
+            viewer.setStyle({}, { sphere: { scale: 0.3 }, stick: { radius: 0.1 }, clickable: deforming });
+            if (!skipZoom) viewer.zoomTo();
+            setupDeformInteraction();
+
+            const frames = viewer.getNumFrames();
+            totalFrames = frames;
+            currentFrameIdx = 0;
+            energyData = energies || [];
+            diversityData = diversities || [];
+
+            const controls = document.getElementById('playbackControls');
+            // If we have multiple frames, enable playback controls and animate
+            if (frames > 1) {
+                controls.classList.remove('hidden');
+                updateFrameCounter();
+                updateEnergyChart(energyData, 0, diversityData);
+
+                // Animate once
+                startAnimation(true); // true = play once
+            } else {
+                controls.classList.add('hidden');
+                updateEnergyChart([], 0, []);
+            }
+
+            viewer.render();
+
+            // Add unit cell box
+            viewer.addUnitCell();
+
+            // Update stats & lattice info
+            const model = viewer.getModel(0);
+            const atoms = model.selectedAtoms({});
+            document.getElementById('atomCount').textContent = `${atoms.length} Atoms`;
+
+            try {
+                // Parse lattice from XYZ string (first frame) 
+                // Reliable way as Extended XYZ has Lattice="..." in the comment line
+                const lines = xyz.split('\n');
+                if (lines.length > 2) {
+                    const comment = lines[1];
+                    const latticeMatch = comment.match(/Lattice="([^"]+)"/);
+                    if (latticeMatch) {
+                        const vals = latticeMatch[1].split(/\s+/).filter(x => x.length > 0).map(Number);
+                        if (vals.length === 9) {
+                            const lx = Math.sqrt(vals[0] ** 2 + vals[1] ** 2 + vals[2] ** 2);
+                            const ly = Math.sqrt(vals[3] ** 2 + vals[4] ** 2 + vals[5] ** 2);
+                            const lz = Math.sqrt(vals[6] ** 2 + vals[7] ** 2 + vals[8] ** 2);
+
+                            // Update sidebar inputs ONLY if they are not active (to avoid jumping while typing)
+                            // But usually onchange is enough. Let's sync them for new structure loads.
+                            document.getElementById('latX').value = lx.toFixed(1);
+                            document.getElementById('latY').value = ly.toFixed(1);
+                            document.getElementById('latZ').value = lz.toFixed(1);
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn("Lattice parsing error:", e);
+            }
+        }
+
+        function updateFrameCounter() {
+            document.getElementById('frameCounter').textContent = `${currentFrameIdx + 1}/${totalFrames}`;
+        }
+
+        function setFrame(idx) {
+            if (idx < 0) idx = totalFrames - 1;
+            if (idx >= totalFrames) idx = 0;
+            currentFrameIdx = idx;
+            viewer.setFrame(currentFrameIdx);
+            updateFrameCounter();
+            updateEnergyChart(energyData, currentFrameIdx, diversityData);
+            viewer.render();
+        }
+
+        function startAnimation(once) {
+            if (isPlaying) return;
+            isPlaying = true;
+            document.getElementById('playPause').textContent = "Pause";
+
+            // STOP any existing internal animation just in case
+            viewer.stopAnimate();
+
+            clearInterval(currentAnimation);
+            currentAnimation = setInterval(() => {
+                currentFrameIdx++;
+                if (currentFrameIdx >= totalFrames) {
+                    if (once) {
+                        stopAnimation();
+                        return;
+                    }
+                    currentFrameIdx = 0;
+                }
+                viewer.setFrame(currentFrameIdx);
+                updateFrameCounter();
+                updateEnergyChart(energyData, currentFrameIdx, diversityData);
+                viewer.render();
+            }, 50);
+        }
+
+        function stopAnimation() {
+            isPlaying = false;
+            document.getElementById('playPause').textContent = "Play";
+            clearInterval(currentAnimation);
+            viewer.stopAnimate();
+        }
+
+        // Add listeners
+        document.getElementById('prevFrame').onclick = () => {
+            stopAnimation();
+            setFrame(currentFrameIdx - 1);
+        };
+        document.getElementById('nextFrame').onclick = () => {
+            stopAnimation();
+            setFrame(currentFrameIdx + 1);
+        };
+        document.getElementById('playPause').onclick = () => {
+            if (isPlaying) {
+                stopAnimation();
+            } else {
+                startAnimation(false); // Play continuously when clicking Play
+            }
+        };
+
+        async function runSimulation() {
+            const structure = document.getElementById('structureSelect').value;
+            const method = document.getElementById('methodSelect').value;
+            const model = document.getElementById('modelSelect').value;
+            const runBtn = document.getElementById('runBtn');
+            const params = {};
+
+            if (method === 'BFGS') {
+                params.fmax = parseFloat(document.getElementById('fmax').value);
+            } else if (method === 'LangevinMD') {
+                params.temperature_K = parseInt(document.getElementById('temp').value);
+                params.steps = parseInt(document.getElementById('steps').value);
+
+                if (document.getElementById('collisionMode').checked) {
+                    params.collision_mode = true;
+                    params.collision_distance = parseFloat(document.getElementById('collisionDistance').value);
+                    params.collision_velocity = parseFloat(document.getElementById('collisionVelocity').value);
+                }
+            } else if (method === 'GA_GlobalOpt') {
+                params.generations = parseInt(document.getElementById('generations').value);
+                params.population_size = parseInt(document.getElementById('popSize').value);
+            }
+
+            runBtn.disabled = true;
+            runBtn.textContent = "Running...";
+            log(`Starting ${method} using ${model} model on ${structure}${hasModifiedStructure ? ' (using modified)' : ''}...`);
+
+            try {
+                const resp = await fetch(`${API_BASE}/run`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        structure_name: structure,
+                        method,
+                        params,
+                        use_current: hasModifiedStructure, // Use current state if modified
+                        model_type: model
+                    })
+                });
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+                }
+
+                if (method === 'LangevinMD' || method === 'BFGS' || method === 'GA_GlobalOpt') {
+                    const reader = resp.body.getReader();
+                    const decoder = new TextDecoder();
+                    let partial = '';
+
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+
+                        const text = decoder.decode(value, { stream: true });
+                        const lines = (partial + text).split('\n');
+                        partial = lines.pop();
+
+                        for (const line of lines) {
+                            if (!line.trim()) continue;
+                            const data = JSON.parse(line);
+                            if (data.type === 'log') {
+                                log(data.line);
+                            } else if (data.type === 'final') {
+                                renderXYZ(data.xyz, data.energies, data.diversities);
+                                updateStateIndicator(true);
+                                log(data.status || "Simulation complete.");
+                            } else if (data.type === 'error') {
+                                throw new Error(data.message);
+                            }
+                        }
+                    }
+                } else {
+                    const data = await resp.json();
+                    if (data.xyz) {
+                        renderXYZ(data.xyz, data.energies, data.diversities);
+                        updateStateIndicator(true); // Mark as modified after simulation
+                        log(data.status || "Simulation complete.");
+                    } else {
+                        log("Error: " + (data.detail || "Unknown error"));
+                    }
+                }
+            } catch (e) {
+                log("Network error: " + e.message);
+                console.error("Simulation error:", e);
+            } finally {
+                runBtn.disabled = false;
+                runBtn.textContent = "Run Simulation";
+            }
+        }
+
+        async function saveToDb() {
+            log("Saving structure to database...");
+
+            // Capture current view from canvas
+            let imgData = null;
+            try {
+                viewer.render(); // Ensure current frame is rendered
+                // 3Dmol viewer canvas is usually inside the div
+                const canvas = document.querySelector('#viewer canvas');
+                if (canvas) {
+                    imgData = canvas.toDataURL('image/png');
+                    console.log("Captured image length from canvas:", imgData.length);
+                } else {
+                    console.warn("Canvas not found for capture");
+                }
+            } catch (e) {
+                console.error("Failed to capture image from canvas:", e);
+            }
+
+            try {
+                const resp = await fetch(`${API_BASE}/db/save`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image: imgData })
+                });
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+                }
+                const data = await resp.json();
+                const energyStr = (data.energy !== null && data.energy !== undefined) ? data.energy.toFixed(4) : 'N/A';
+                log(`Successfully saved "${data.name}" to database (Formula: ${data.formula}, Energy: ${energyStr} eV).`);
+            } catch (e) {
+                log("Failed to save: " + e.message);
+                console.error("Save error:", e);
+            }
+        }
+
+        async function toggleDbViewer() {
+            const viewer = document.getElementById('dbViewer');
+            if (viewer.classList.contains('hidden')) {
+                viewer.classList.remove('hidden');
+                document.getElementById('dbSearchInput').value = ''; // Reset search
+                await loadDbList();
+            } else {
+                viewer.classList.add('hidden');
+            }
+        }
+
+        async function loadDbList(searchQuery = '') {
+            const listContainer = document.getElementById('dbList');
+            if (!searchQuery) {
+                listContainer.innerHTML = '<div class="col-span-full text-center text-slate-500 py-10 italic">Loading database...</div>';
+            }
+
+            try {
+                let url = `${API_BASE}/db/list`;
+                if (searchQuery) {
+                    url += `?search=${encodeURIComponent(searchQuery)}`;
+                }
+                const resp = await fetch(url);
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+                }
+                const structures = await resp.json();
+
+                listContainer.innerHTML = '';
+                if (structures.length === 0) {
+                    listContainer.innerHTML = searchQuery
+                        ? '<div class="col-span-full text-center text-slate-500 py-10 italic">No matching structures found.</div>'
+                        : '<div class="col-span-full text-center text-slate-500 py-10 italic">No structures found in database.</div>';
+                    return;
+                }
+
+                structures.forEach(s => {
+                    const card = document.createElement('div');
+                    card.className = "bg-slate-800 border border-slate-700 p-4 rounded-xl hover:border-blue-500/50 transition flex flex-col justify-between group relative";
+
+                    // Thumbnail section
+                    let thumbnailHtml = `<div class="w-full h-48 bg-slate-900 rounded-lg mb-4 flex items-center justify-center text-slate-700 italic text-[10px]">No Preview</div>`;
+
+                    if (s.image) {
+                        if (s.image.startsWith('<svg')) {
+                            thumbnailHtml = `<div class="w-full h-48 bg-slate-900 rounded-lg mb-4 flex items-center justify-center overflow-hidden p-2">${s.image}</div>`;
+                        } else {
+                            thumbnailHtml = `<div class="w-full h-48 bg-slate-900 rounded-lg mb-4 flex items-center justify-center overflow-hidden">
+                                <img src="${s.image}" class="max-w-full max-h-full object-contain" />
+                            </div>`;
+                        }
+                    }
+
+                    card.innerHTML = `
+                        <button onclick="removeFromDb(event, ${s.id})" class="absolute top-2 right-2 p-2 text-slate-600 hover:text-rose-500 transition opacity-0 group-hover:opacity-100 bg-slate-800/80 rounded-full">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                        <div class="flex-1">
+                            ${thumbnailHtml}
+                            <div class="mb-3">
+                                <span class="block px-3 py-1 bg-blue-500/20 text-blue-400 text-sm font-bold rounded-lg border border-blue-500/30 text-center">${s.formula || '---'}</span>
+                            </div>
+                            <p class="text-[10px] text-slate-500 uppercase tracking-wider">${s.timestamp}</p>
+                            <div class="mt-4 flex items-baseline gap-2">
+                                <span class="text-xs text-slate-400">Energy:</span>
+                                <span class="text-sm font-mono text-emerald-400">${s.energy !== null ? s.energy.toFixed(4) : '---'} eV</span>
+                            </div>
+                        </div>
+                        <button onclick="loadFromDb(${s.id})" class="mt-4 w-full bg-slate-700 text-slate-300 group-hover:bg-blue-600 group-hover:text-white text-xs font-bold py-2.5 rounded-lg transition uppercase tracking-wider">
+                            Load Structure
+                        </button>
+                    `;
+                    listContainer.appendChild(card);
+                });
+            } catch (e) {
+                listContainer.innerHTML = `<div class="col-span-full text-center text-red-400 py-10 italic">Error loading database: ${e.message}</div>`;
+                log("Error loading DB: " + e.message);
+            }
+        }
+
+        async function removeFromDb(event, id) {
+            event.stopPropagation();
+            if (!confirm("Are you sure you want to remove this structure from the database?")) return;
+
+            log(`Removing structure ID ${id} from database...`);
+            try {
+                const resp = await fetch(`${API_BASE}/db/remove/${id}`, { method: 'DELETE' });
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+                }
+                log("Structure removed from database.");
+                await loadDbList(document.getElementById('dbSearchInput').value);
+            } catch (e) {
+                log("Failed to remove: " + e.message);
+                console.error("Remove error:", e);
+            }
+        }
+
+        async function loadFromDb(id) {
+            log(`Loading structure ID ${id} from database...`);
+            try {
+                const resp = await fetch(`${API_BASE}/db/load/${id}`);
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+                }
+                const data = await resp.json();
+                renderXYZ(data.xyz);
+                updateStateIndicator(true);
+
+                // UI refinements: reset dropdown and hide panels
+                document.getElementById('structureSelect').value = '';
+                hideAllParameterPanels();
+
+                document.getElementById('dbViewer').classList.add('hidden');
+                log(`Loaded structure "${data.name}" from database.`);
+            } catch (e) {
+                log("Failed to load: " + e.message);
+                console.error("Load error:", e);
+            }
+        }
+
+        // Wait for DOM to be ready before initializing
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+
+</html>
