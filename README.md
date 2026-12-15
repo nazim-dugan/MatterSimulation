@@ -62,8 +62,6 @@ An interactive web-based atomic structure builder and atomistic simulation dashb
    wsl start_server.sh
    ```
 
-   *(Note: `start_server.sh` currently runs `cd /mnt/c/nazim/antigravity/mattersim` and `python3 api.py`; update the path or activate your virtual environment if needed.)*
-
 3. **Open the dashboard:**
 
    Navigate to [http://localhost:8000](http://localhost:8000) in your browser.
