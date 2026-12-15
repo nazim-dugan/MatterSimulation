@@ -59,7 +59,7 @@ An interactive web-based atomic structure builder and atomistic simulation dashb
    Or on Windows via WSL using the included script:
 
    ```powershell
-   wsl /mnt/c/nazim/antigravity/mattersim/start_server.sh
+   wsl start_server.sh
    ```
 
    *(Note: `start_server.sh` currently runs `cd /mnt/c/nazim/antigravity/mattersim` and `python3 api.py`; update the path or activate your virtual environment if needed.)*
